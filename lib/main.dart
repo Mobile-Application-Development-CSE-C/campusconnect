@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'database/database_helper.dart';
+import 'screens/campus_records_page.dart';
+import 'screens/student_database_page.dart';
+
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  DatabaseHelper.ensureInitialized();
   runApp(const CampusConnect());
 }
 
@@ -366,10 +372,31 @@ class _LoginPageState extends State<LoginPage> {
 
 // MAIN DASHBOARD
 
-class DashboardPage extends StatelessWidget {
+class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
 
+  @override
+  State<DashboardPage> createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<DashboardPage> {
+  int _studentCount = 0;
+  int _recordCount = 0;
+  bool _dbReady = false;
+
   final List<ModuleData> modules = const [
+    ModuleData(
+      'Student Database',
+      Icons.storage_rounded,
+      Color(0xFF2457D6),
+      [],
+    ),
+    ModuleData(
+      'Campus Records DB',
+      Icons.folder_shared_rounded,
+      Colors.deepPurple,
+      [],
+    ),
     ModuleData(
       'My Profile',
       Icons.person,
@@ -439,6 +466,59 @@ class DashboardPage extends StatelessWidget {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _loadCounts();
+  }
+
+  Future<void> _loadCounts() async {
+    try {
+      final counts = await DatabaseHelper.instance.getSummaryCounts();
+      if (!mounted) return;
+      setState(() {
+        _studentCount = counts['students'] ?? 0;
+        _recordCount = counts['records'] ?? 0;
+        _dbReady = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _dbReady = false);
+    }
+  }
+
+  Future<void> _openModule(ModuleData module) async {
+    if (module.title == 'Student Database') {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const StudentDatabasePage(),
+        ),
+      );
+      await _loadCounts();
+      return;
+    }
+
+    if (module.title == 'Campus Records DB') {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const CampusRecordsPage(),
+        ),
+      );
+      await _loadCounts();
+      return;
+    }
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ModulePage(module: module),
+      ),
+    );
+    await _loadCounts();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
@@ -480,7 +560,38 @@ class DashboardPage extends StatelessWidget {
                 color: Color(0xFF2457D6),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF1FF),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFC5D7FC)),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _dbReady ? Icons.verified_rounded : Icons.sync,
+                    color: const Color(0xFF2457D6),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _dbReady
+                          ? 'SQLite Connected • $_studentCount Students • $_recordCount Campus Records'
+                          : 'Connecting to SQLite database...',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: Color(0xFF12346A),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
             Expanded(
               child: GridView.builder(
                 itemCount: modules.length,
@@ -489,23 +600,14 @@ class DashboardPage extends StatelessWidget {
                   crossAxisCount: 2,
                   crossAxisSpacing: 15,
                   mainAxisSpacing: 15,
-                  childAspectRatio: 1,
+                  childAspectRatio: 1.05,
                 ),
                 itemBuilder: (context, index) {
                   final module = modules[index];
 
                   return InkWell(
                     borderRadius: BorderRadius.circular(20),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ModulePage(
-                            module: module,
-                          ),
-                        ),
-                      );
-                    },
+                    onTap: () => _openModule(module),
                     child: Container(
                       decoration: BoxDecoration(
                         color: Colors.white,
@@ -523,15 +625,15 @@ class DashboardPage extends StatelessWidget {
                         children: [
                           Icon(
                             module.icon,
-                            size: 48,
+                            size: 46,
                             color: module.color,
                           ),
-                          const SizedBox(height: 15),
+                          const SizedBox(height: 12),
                           Text(
                             module.title,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                              fontSize: 17,
+                              fontSize: 16,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -631,10 +733,72 @@ class ModulePage extends StatelessWidget {
   }
 
   void openFeature(BuildContext context, String feature) {
-    if (feature == 'Event Registration' ||
-        feature == 'Report Lost Item' ||
-        feature == 'Report Found Item') {
-      showForm(context, feature);
+    if (feature == 'View Student Details' || feature == 'Edit Profile') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const StudentDatabasePage()),
+      );
+      return;
+    }
+
+    if (feature == 'Event Registration') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const CampusRecordsPage(
+            initialCategory: 'Event Registration',
+            openAddOnStart: true,
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (feature == 'My Registrations') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const CampusRecordsPage(
+            initialCategory: 'Event Registration',
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (feature == 'Report Lost Item') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const CampusRecordsPage(
+            initialCategory: 'Lost Item',
+            openAddOnStart: true,
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (feature == 'Report Found Item') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const CampusRecordsPage(
+            initialCategory: 'Found Item',
+            openAddOnStart: true,
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (feature == 'Search Items' || feature == 'My Reports and Status') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const CampusRecordsPage(),
+        ),
+      );
       return;
     }
 
