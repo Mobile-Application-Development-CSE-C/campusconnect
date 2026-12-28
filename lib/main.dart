@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 
 import 'database/database_helper.dart';
 import 'screens/campus_records_page.dart';
+import 'screens/multithreading_page.dart';
+import 'screens/notification_manager_page.dart';
 import 'screens/student_database_page.dart';
+import 'services/notification_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   DatabaseHelper.ensureInitialized();
+  NotificationService.instance.initialize();
   runApp(const CampusConnect());
 }
 
@@ -398,6 +402,18 @@ class _DashboardPageState extends State<DashboardPage> {
       [],
     ),
     ModuleData(
+      'Notifications (EXP 4)',
+      Icons.notifications_active_rounded,
+      Colors.indigo,
+      [],
+    ),
+    ModuleData(
+      'Multithreading (EXP 5)',
+      Icons.memory_rounded,
+      Colors.deepOrange,
+      [],
+    ),
+    ModuleData(
       'My Profile',
       Icons.person,
       Colors.blue,
@@ -509,6 +525,32 @@ class _DashboardPageState extends State<DashboardPage> {
       return;
     }
 
+    if (module.title == 'Notifications (EXP 4)') {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const NotificationManagerPage(),
+        ),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
+      }
+      return;
+    }
+
+    if (module.title == 'Multithreading (EXP 5)') {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const MultithreadingPage(),
+        ),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
+      }
+      return;
+    }
+
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -593,53 +635,61 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
             const SizedBox(height: 16),
             Expanded(
-              child: GridView.builder(
-                itemCount: modules.length,
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 15,
-                  mainAxisSpacing: 15,
-                  childAspectRatio: 1.05,
-                ),
-                itemBuilder: (context, index) {
-                  final module = modules[index];
-
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () => _openModule(module),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.grey.withValues(alpha: 0.12),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            module.icon,
-                            size: 46,
-                            color: module.color,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            module.title,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isWide = constraints.maxWidth > 700;
+                  return GridView.builder(
+                    itemCount: modules.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: isWide ? 4 : 2,
+                      crossAxisSpacing: 15,
+                      mainAxisSpacing: 15,
+                      childAspectRatio: isWide ? 1.2 : 1.05,
                     ),
+                    itemBuilder: (context, index) {
+                      final module = modules[index];
+
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => _openModule(module),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.grey.withValues(alpha: 0.12),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                module.icon,
+                                size: 46,
+                                color: module.color,
+                              ),
+                              const SizedBox(height: 12),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                                child: Text(
+                                  module.title,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   );
                 },
               ),
